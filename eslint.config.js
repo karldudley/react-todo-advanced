@@ -35,4 +35,11 @@ export default [
       ],
     },
   },
+  {
+    // Netlify functions and scripts run in Node
+    files: ['netlify/**/*.js', 'scripts/**/*.js'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
 ]

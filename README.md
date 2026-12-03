@@ -47,6 +47,15 @@ npm run build
 - `npm run preview` - Preview production build
 - `npm run lint` - Run ESLint
 
+## Sync
+
+Signed in todos are stored in Netlify Blobs through the functions in `netlify/functions`. Signing in uses a single password, set with these environment variables in Netlify:
+
+- `APP_PASSWORD` - the password for the Sign In button
+- `SESSION_SECRET` - a long random string for signing the session cookie (`openssl rand -base64 32`), change it to sign out every device
+
+`npm run dev` runs the app without sync. To run it with the functions and Blobs, put the same variables in `.env.local` and use `npx netlify dev`.
+
 ---
 
 *Made with ❤️ and probably too much caffeine*

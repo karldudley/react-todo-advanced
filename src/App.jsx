@@ -8,11 +8,11 @@ import ConfirmationModal from './components/ConfirmationModal';
 import RewardGame from './components/RewardGame';
 import Auth from './components/Auth';
 import { useAuth } from './contexts/AuthContext';
-import { supabase } from './lib/supabase';
+import * as api from './lib/api';
 import { topPosition, withIdAndPosition } from './lib/todos';
 
 function App() {
-    const { user, loading } = useAuth();
+    const { signedIn, loading } = useAuth();
     const [showAuthModal, setShowAuthModal] = useState(false);
     const [todos, setTodos] = useState([]);
 
@@ -30,11 +30,11 @@ function App() {
         setShowAuthModal(false);
     };
 
-    // Fetch todos from Supabase or localStorage
+    // Fetch todos from the server or localStorage
     useEffect(() => {
-        if (user) {
-            // Migrate localStorage todos if they exist, then fetch from Supabase
-            migrateLocalStorageToSupabase();
+        if (signedIn) {
+            // Move localStorage todos if they exist, then fetch from the server
+            moveLocalTodosToServer();
         } else {
             // Load from localStorage for non-authenticated users
             if (!localStorage || !localStorage.getItem('todo-app')) return;
@@ -43,9 +43,9 @@ function App() {
             setTodos(localTodos);
             handleSaveToLocalStorage(localTodos);
         }
-    }, [user]);
+    }, [signedIn]);
 
-    async function migrateLocalStorageToSupabase() {
+    async function moveLocalTodosToServer() {
         // Check if there are todos in localStorage
         const localData = localStorage.getItem('todo-app');
 
@@ -55,74 +55,52 @@ function App() {
                 const localTodos = withIdAndPosition(parsedData.todos || []);
 
                 if (localTodos.length > 0) {
-                    console.log(`Migrating ${localTodos.length} todos from localStorage to Supabase...`);
+                    console.log(`Moving ${localTodos.length} todos from localStorage to the server...`);
 
-                    // Transform localStorage todos to Supabase format
-                    const todosToInsert = localTodos.map(todo => ({
-                        user_id: user.id,
-                        input: todo.input,
-                        complete: todo.complete || false,
-                        favorite: todo.favorite || false,
-                        position: todo.position,
-                    }));
+                    await api.addTodos(
+                        localTodos.map((todo) => ({
+                            input: todo.input,
+                            complete: todo.complete || false,
+                            favorite: todo.favorite || false,
+                            position: todo.position,
+                        }))
+                    );
 
-                    // Insert all todos into Supabase
-                    const { error } = await supabase
-                        .from('todos')
-                        .insert(todosToInsert);
-
-                    if (error) {
-                        console.error('Error migrating todos:', error);
-                    } else {
-                        console.log('Migration successful! Clearing localStorage...');
-                        // Clear localStorage after successful migration
-                        localStorage.removeItem('todo-app');
-                    }
+                    console.log('Move successful! Clearing localStorage...');
+                    // Clear localStorage after a successful move
+                    localStorage.removeItem('todo-app');
                 }
             } catch (error) {
-                console.error('Error parsing localStorage data:', error);
+                console.error('Error moving todos:', error);
             }
         }
 
-        // Fetch todos from Supabase (including newly migrated ones)
-        fetchTodosFromSupabase();
+        // Fetch todos from the server (including newly moved ones)
+        fetchTodosFromServer();
     }
 
-    async function fetchTodosFromSupabase() {
-        const { data, error } = await supabase
-            .from('todos')
-            .select('*')
-            .order('position', { ascending: true });
-
-        if (error) {
+    async function fetchTodosFromServer() {
+        try {
+            setTodos(await api.fetchTodos());
+        } catch (error) {
             console.error('Error fetching todos:', error);
-        } else {
-            setTodos(data || []);
         }
     }
 
     async function handleAddTodo(newTodo, isStarred = false) {
         const position = topPosition(todos);
 
-        if (user) {
-            // Add to Supabase
-            const { data, error } = await supabase
-                .from('todos')
-                .insert([
-                    {
-                        user_id: user.id,
-                        input: newTodo,
-                        complete: false,
-                        favorite: isStarred,
-                        position,
-                    },
-                ])
-                .select();
-
-            if (error) {
+        if (signedIn) {
+            try {
+                const [savedTodo] = await api.addTodos({
+                    input: newTodo,
+                    complete: false,
+                    favorite: isStarred,
+                    position,
+                });
+                setTodos((currentTodos) => [savedTodo, ...currentTodos]);
+            } catch (error) {
                 console.error('Error adding todo:', error);
-            } else {
-                setTodos([data[0], ...todos]);
             }
         } else {
             // Add to localStorage
@@ -141,7 +119,7 @@ function App() {
         }
     }
 
-    // Apply changes straight away, undo them if Supabase rejects the update
+    // Apply changes straight away, undo them if the server rejects the update
     async function updateTodo(id, changes) {
         const previousTodos = todos;
         const newTodoList = todos.map((todo) =>
@@ -149,17 +127,14 @@ function App() {
         );
         setTodos(newTodoList);
 
-        if (!user) {
+        if (!signedIn) {
             handleSaveToLocalStorage(newTodoList);
             return;
         }
 
-        const { error } = await supabase
-            .from('todos')
-            .update(changes)
-            .eq('id', id);
-
-        if (error) {
+        try {
+            await api.updateTodo(id, changes);
+        } catch (error) {
             console.error('Error updating todo:', error);
             setTodos(previousTodos);
         }
@@ -182,17 +157,12 @@ function App() {
                 (val) => val.id !== todoToDelete.id
             );
 
-            if (user) {
-                // Delete from Supabase
-                const { error } = await supabase
-                    .from('todos')
-                    .delete()
-                    .eq('id', todoToDelete.id);
-
-                if (error) {
-                    console.error('Error deleting todo:', error);
-                } else {
+            if (signedIn) {
+                try {
+                    await api.deleteTodo(todoToDelete.id);
                     setTodos(newTodoList);
+                } catch (error) {
+                    console.error('Error deleting todo:', error);
                 }
             } else {
                 // Delete from localStorage

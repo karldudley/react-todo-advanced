@@ -1169,23 +1169,3 @@ textarea.todo-text {
     cursor: not-allowed;
     transform: none;
 }
-
-.auth-toggle {
-    margin-top: var(--space-lg);
-    text-align: center;
-}
-
-.auth-toggle-btn {
-    background: none;
-    border: none;
-    color: var(--accent);
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-    cursor: pointer;
-    transition: color 0.2s ease;
-}
-
-.auth-toggle-btn:hover {
-    color: var(--accent-strong);
-    text-decoration: underline;
-}

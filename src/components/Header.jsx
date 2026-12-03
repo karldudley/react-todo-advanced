@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 
 export default function Header(props) {
     const { todos, showGame, onToggleGame, onShowAuth } = props;
-    const { user, signOut } = useAuth();
+    const { signedIn, signOut } = useAuth();
     const todosLength = todos.filter(todo => !todo.complete).length;
     const completedLength = todos.length - todosLength;
     const percentDone = todos.length ? Math.round((completedLength / todos.length) * 100) : 0;
@@ -37,13 +37,13 @@ export default function Header(props) {
                     You have <span className="count">{todosLength}</span> open {taskOrTasks}
                 </h1>
                 <div className="header-toggles">
-                    {user ? (
+                    {signedIn ? (
                         <button onClick={handleSignOut} className="sign-out-btn" title="Sign out">
                             Sign Out
                         </button>
                     ) : (
                         <button onClick={onShowAuth} className="create-account-btn" title="Sync todos across devices!">
-                            Create Account
+                            Sign In
                         </button>
                     )}
                     <button
